@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light dark" />
 <meta name="description" content="FPSCOPE — find out how many FPS your display can actually show. Measures the refresh rate your screen is running at and checks whether every frame arrives on time. Runs entirely in your browser." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="FPSCOPE — How many FPS can your display actually show?" />
+<meta property="og:description" content="Measures the refresh rate your screen is running at right now and checks whether every frame arrives on time. Free, no install, runs in the browser." />
+<meta property="og:url" content="https://sanjays2402.github.io/fpscope/" />
+<meta property="og:image" content="https://sanjays2402.github.io/fpscope/assets/hero-dark.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="FPSCOPE — How many FPS can your display actually show?" />
+<meta name="twitter:description" content="Measure your display's real refresh rate and frame delivery in 10 seconds. Free, runs in the browser." />
+<meta name="twitter:image" content="https://sanjays2402.github.io/fpscope/assets/hero-dark.png" />
 <title>FPSCOPE — How many FPS can your display actually show?</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%23141413'/%3E%3Ccircle cx='12' cy='12' r='6.5' fill='none' stroke='%23FF7A3D' stroke-width='1.6'/%3E%3Cpath d='M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5' stroke='%23FF7A3D' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E" />
 <style>
@@ -752,6 +761,15 @@
     color: var(--faint);
   }
 
+  footer a {
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+
+  footer a:hover { color: var(--ink); }
+
   /* ── Responsive ─────────────────────────────────────── */
   @media (max-width: 900px) {
     .result { grid-template-columns: minmax(0, 1fr); }
@@ -950,7 +968,7 @@
 
 <footer>
   <span>FPSCOPE — local-only display refresh test</span>
-  <span>MIT · no tracking · no network</span>
+  <span class="foot-links"><a href="https://github.com/Sanjays2402/fpscope" target="_blank" rel="noopener">Source on GitHub ↗</a> · MIT · no tracking</span>
 </footer>
 
 <span class="sr-only" role="status" id="live-region"></span>

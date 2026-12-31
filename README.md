@@ -4,6 +4,8 @@
 
 No install, no build step, no uploads. Everything runs in the browser tab.
 
+**Live at [sanjays2402.github.io/fpscope](https://sanjays2402.github.io/fpscope/)** — or open `index.html` locally.
+
 ![FPSCOPE — dark theme, a 144 Hz reading](assets/hero-dark.png)
 
 ![FPSCOPE — live telemetry, frame-arrival strip and notes in light theme](assets/telemetry-light.png)
@@ -32,6 +34,9 @@ No install, no build step, no uploads. Everything runs in the browser tab.
 | **1% low** | Average of the worst 1 % of frames — the stutter floor |
 | **Live telemetry** | Rolling 5 s: FPS, frame time, 1% low, on-time %, late frames, frame-time graph with a reference line at the display budget |
 | **Frame arrival strip** | One tick per delivered frame over the last 3 s — a missed frame is a gap. The orange "motion block" rides above it so stutter is visible as a jump |
+| **Session log** | Every completed test this tab: time, refresh, delivered fps, skipped, 1% low and verdict; the highest refresh detected is highlighted. In memory only — survives until you close the tab, never written to disk |
+| **Motion test** | Three rows of blocks advancing exactly 4, 8 and 16 px per rendered frame, with live px/s figures at your measured rate — the classic judge-your-motion-clarity check. Stutter, tearing or double images mean the screen isn't pacing frames cleanly |
+| **Copy summary** | One click puts a plain-text line on the clipboard: `FPSCOPE — 144 Hz detected · 143.9 fps delivered · 0 skipped · 1% low 135 fps · Full rate` |
 
 ## How it measures
 
@@ -49,6 +54,7 @@ The test measures the refresh mode your OS and browser expose **right now** — 
 - **macOS:** System Settings → Displays → Refresh rate.
 - **Linux:** display settings, or `xrandr` / your compositor's settings.
 - Keep the tab focused, plug the laptop in, and turn off battery saver or remote desktop.
+- Press **R** (or click **Run test again**) to retest after changing the OS refresh setting — the session log makes it easy to compare 60 vs 120 vs 144 vs 240 side by side in the same tab.
 - Some browsers cap the animation clock below the panel rate (notably some browsers on macOS). If the reading looks lower than your monitor's spec, retest in Chrome or Edge.
 - A 240 Hz monitor left at 60 Hz in Windows reads 60 Hz — that is the point of the tool: it tells you what you are actually getting.
 
@@ -56,7 +62,8 @@ The test measures the refresh mode your OS and browser expose **right now** — 
 
 - FPSCOPE cannot read EDID or your monitor's spec sheet; it measures the current displayed refresh rate as exposed to the browser.
 - It measures this page's frame delivery only — browsers cannot observe other applications' FPS.
-- Demo mode: appending `#demo=144` (any 24–360 value) shows a completed reading with synthetic data for docs and screenshots. It is always labelled **DEMO DATA**, and pressing **Run test** clears it.
+- Copying the summary uses the clipboard API with a legacy fallback; nothing leaves the page except the text you copy.
+- Demo mode: appending `#demo=144` (any 24–360 value) shows a completed reading with synthetic data for docs and screenshots. It is always labelled **DEMO DATA**, never enters the session log, and pressing **Run test** clears it.
 
 ## Run it
 

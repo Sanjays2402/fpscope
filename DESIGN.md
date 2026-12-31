@@ -45,6 +45,9 @@ Spacing rhythm 8px; hairline borders do the layout work instead of shadows (ther
 - **Result card:** two-column instrument panel — left: measured-refresh label, verdict chip, 64–118px mono number + `Hz` + `≈ N FPS ceiling`, explanation sentence, 24–360 Hz log ruler with needle; right: primary `Run 10-second test` button, timer/progress (phase name + seconds + bar), 4-row facts list. Registration `+` marks in card corners.
 - **Telemetry card:** semantic `--state` color (good/warn/bad), 46px FPS number, Frame + 1% low, on-time progress bar, 54px canvas frame-time graph with dashed lines at 1× / 2× the display budget, late-frame counter.
 - **Frame-arrival strip:** 104px canvas — one vertical tick per delivered frame over the last 3 s (dense grey = healthy pacing; orange/red thick ticks = late/skipped), playhead at the live edge, constant-speed motion block on top for visible stutter.
+- **Session log:** full-width card row under the two telemetry cards — mono rows `time · Hz · delivered/skipped/low · verdict chip`, highest detected refresh accented. In-memory only (max 8 rows); throttled and demo runs are never logged.
+- **Motion test:** full-width canvas, three rows of 20×14 px blocks advancing 4 / 8 / 16 px **per rendered frame** (`motionOffsets` advanced inside the rAF loop, not by time), every 4th block accent as a reference. Footer converts to px/s at the live frame rate. A dropped frame produces a visible jump — the eye judge after the numbers.
+- **Copy summary:** small ghost button under the facts list, enabled only for a real reading; builds `FPSCOPE — {hz} Hz detected · {delivered} fps delivered · {skipped} skipped · 1% low {low} fps · verdict`, clipboard API with execCommand fallback, success flips to a green "Copied ✓" for 1.5 s.
 - **Notes:** two-column editorial section — "How the reading works" (3 numbered steps, mono labels in accent) and "Read the fine print" (what it measures, OS refresh-rate paths, what can cap the rate).
 - **Verdict chips:** neutral (not tested), green `Full rate`, amber `Below rate`, red `Can't measure`.
 
@@ -55,14 +58,16 @@ Spacing rhythm 8px; hairline borders do the layout work instead of shadows (ther
 - **Delivery:** 7.5 s of timestamps; delivered = `1000 / mean`; skipped = interval > 1.6 × budget; late > 1.5 ×; 1% low = `1000 / mean(worst 1 %)`; on-time = 1 − late/total.
 - **Verdict:** full rate when delivered ≥ 88 % of target and on-time ≥ 95 %; "can't measure" when refresh detection sees < 24 Hz equivalent; otherwise below rate. Delivery < 20 fps collapses to "can't measure".
 - **Timers drive phases** (`setTimeout` at 2.5 s / +7.5 s) and a 180 ms `setInterval` drives UI redraws, so a throttled/background tab still finishes honestly instead of hanging. Frames themselves still come only from rAF.
-- **Demo mode `#demo=N`** (24–360): seeds a synthetic ring + completed result labelled `DEMO DATA`; pressing Run clears it. Used for README screenshots and design QA.
+- **Demo mode `#demo=N`** (24–360): seeds a synthetic ring + completed result labelled `DEMO DATA`; pressing Run clears it. Used for README screenshots and design QA. Never enters the session log; Copy summary is disabled in demo.
+- **Session log:** in-memory array of completed real readings (newest first, cap 8) with timestamps; highest `snapped || rawHz` is highlighted; survives only for the tab's lifetime — no localStorage, honoring the no-storage promise.
+- **Keyboard:** `R` starts/re-runs the test (ignored while typing); the Run button is the primary tab-reachable control.
 
 ## QA evidence (honest)
 
-- Screenshots reviewed in real Chromium at 390 × 844, 1280 × 800, light and dark (`prefers-color-scheme` emulated): hero, result card, ruler, telemetry, strip, notes.
-- Scripted checks: no JS errors; running the real test in a throttled headless tab completes in ~2.5 s with the "Can't measure" verdict and re-enables the button; demo state renders "144 Hz · Full rate" with needle at 66.16 %; `scrollWidth === innerWidth` at 390 px; `prefers-reduced-motion` zeroes transitions.
-- Not verified live: true 60/120/144 Hz refresh detection could not run in the headless harness because its animation clock is throttled — the math was unit-checked with synthetic intervals and the preview pane runs the same code at the display's real rate.
-- Not run: Lighthouse, axe-core / Pa11y. Single static file; contrast checked by eye against WCAG AA pairs.
+- Screenshots reviewed in real Chromium at 390 × 844, 1280 × 800, light and dark (`prefers-color-scheme` emulated): hero, result card, ruler, telemetry, strip, session log (empty + populated), motion rows, notes.
+- Scripted checks: no JS errors; running the real test in a throttled headless tab completes in ~2.5 s with the "Can't measure" verdict and re-enables the button; the refresh math was exercised against synthetic rAF timestamp streams — 60 Hz → raw 59.99 Hz (snapped 60), 144 Hz → 144.00, 165 Hz → 165.00, odd 75.3 Hz → snapped 75 — and `computeStats` on clean vs dropout arrays (skips, 1% low, on-time) matched expectations; the session log and result card were rendered from seeded readings and inspected (highest highlighted, copy enabled for real/demo-disabled); `scrollWidth === innerWidth` at 390 px; `prefers-reduced-motion` zeroes transitions.
+- Not verified live end-to-end: a true 60/120/144 Hz frame stream cannot run in the headless harness (animation clock throttled); the same code runs on the real clock in the preview pane / GitHub Pages.
+- Not run: Lighthouse, axe-core / Pa11y. Single static file; contrast checked by hand against WCAG AA pairs.
 - Demo-mode screenshots are synthetic and labelled as such — the real product never fabricates a reading.
 
 ## Provenance

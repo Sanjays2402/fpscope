@@ -1,0 +1,1556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="FPSCOPE — find out how many FPS your display can actually show. Measures the refresh rate your screen is running at and checks whether every frame arrives on time. Runs entirely in your browser." />
+<title>FPSCOPE — How many FPS can your display actually show?</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%23141413'/%3E%3Ccircle cx='12' cy='12' r='6.5' fill='none' stroke='%23FF7A3D' stroke-width='1.6'/%3E%3Cpath d='M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5' stroke='%23FF7A3D' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #F1EEE5;
+    --panel: #FAF8F1;
+    --ink: #141413;
+    --muted: #67625A;
+    --faint: #948D7E;
+    --line: rgba(20, 20, 19, 0.17);
+    --line-soft: rgba(20, 20, 19, 0.08);
+    --accent: #B83A0C;
+    --accent-ink: #FFF7F1;
+    --accent-glow: rgba(184, 58, 12, 0.16);
+    --good: #0B6B4C;
+    --warn: #8A5200;
+    --bad: #B3261B;
+    --radius: 4px;
+    --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0B0B0C;
+      --panel: #141416;
+      --ink: #F2EFE7;
+      --muted: #9C968A;
+      --faint: #6B665D;
+      --line: rgba(255, 255, 255, 0.15);
+      --line-soft: rgba(255, 255, 255, 0.07);
+      --accent: #FF7A3D;
+      --accent-ink: #1B0900;
+      --accent-glow: rgba(255, 122, 61, 0.18);
+      --good: #3DDC97;
+      --warn: #FFB547;
+      --bad: #FF5F57;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  html { background: var(--paper); }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 15px/1.55 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection { background: var(--accent); color: var(--accent-ink); }
+
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0);
+    white-space: nowrap; border: 0;
+  }
+
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  /* ── Header ─────────────────────────────────────────── */
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: color-mix(in srgb, var(--paper) 92%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .top::after {
+    content: "";
+    display: block;
+    height: 7px;
+    background:
+      repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 12px),
+      repeating-linear-gradient(90deg, var(--muted) 0 1px, transparent 1px 60px);
+    background-size: 100% 4px, 100% 7px;
+    background-repeat: no-repeat;
+    background-position: bottom left, bottom left;
+    opacity: 0.55;
+  }
+
+  .top-inner {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+  .brand svg { width: 22px; height: 22px; flex: none; color: var(--ink); }
+
+  .brand-name {
+    font: 600 13px/1 var(--mono);
+    letter-spacing: 0.26em;
+    color: var(--ink);
+  }
+
+  .brand-tag {
+    font: 400 11px/1.2 var(--mono);
+    letter-spacing: 0.02em;
+    color: var(--muted);
+    padding-left: 12px;
+    border-left: 1px solid var(--line);
+    white-space: nowrap;
+  }
+
+  .top-right { display: flex; align-items: center; gap: 10px; }
+
+  .live {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    padding: 7px 11px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .live .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .live b { color: var(--ink); font-weight: 600; }
+
+  .chip {
+    font: 600 10px/1 var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    padding: 6px 9px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    border-radius: 3px;
+  }
+
+  .chip[hidden] { display: none; }
+
+  /* ── Layout ─────────────────────────────────────────── */
+  main {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 36px 24px 72px;
+  }
+
+  .hero { max-width: 780px; margin-bottom: 28px; }
+
+  .kicker {
+    margin: 0 0 14px;
+    font: 600 11px/1.4 var(--mono);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .kicker::before { content: "✳ "; }
+
+  h1 {
+    margin: 0 0 16px;
+    font: 500 clamp(34px, 5.6vw, 64px)/1.02 var(--serif);
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+
+  h1 em { font-style: italic; color: var(--accent); }
+
+  .lede {
+    margin: 0;
+    max-width: 62ch;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+
+  .card {
+    position: relative;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .card::before, .card::after {
+    content: "+";
+    position: absolute;
+    font: 400 12px/1 var(--mono);
+    color: var(--faint);
+    opacity: 0.7;
+    pointer-events: none;
+  }
+
+  .card::before { top: 6px; left: 8px; }
+  .card::after { bottom: 5px; right: 8px; }
+
+  /* ── Result card ────────────────────────────────────── */
+  .result {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 270px;
+    margin-bottom: 16px;
+  }
+
+  .result-main { padding: 22px 26px 20px; min-width: 0; }
+
+  .result-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .label {
+    font: 600 10.5px/1 var(--mono);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .verdict {
+    font: 600 10px/1 var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    padding: 6px 9px;
+    border-radius: 3px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .verdict.ok { color: var(--good); border-color: var(--good); }
+  .verdict.warn { color: var(--warn); border-color: var(--warn); }
+  .verdict.bad { color: var(--bad); border-color: var(--bad); }
+
+  .readout {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
+
+  .readout-num {
+    font: 600 clamp(64px, 10vw, 118px)/0.86 var(--mono);
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  .readout-num.is-idle { color: var(--faint); font-weight: 400; letter-spacing: 0; }
+
+  .readout-unit {
+    font: 500 20px/1 var(--mono);
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    align-self: flex-end;
+    padding-bottom: 10px;
+  }
+
+  .readout-eq {
+    font: 500 13px/1.2 var(--mono);
+    color: var(--muted);
+    align-self: flex-end;
+    padding-bottom: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  .readout-eq b { color: var(--ink); font-weight: 600; }
+
+  .result-note {
+    margin: 14px 0 0;
+    min-height: 22px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--muted);
+    max-width: 58ch;
+  }
+
+  /* Ruler */
+  .scale {
+    position: relative;
+    height: 42px;
+    margin-top: 20px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .scale .tick {
+    position: absolute;
+    bottom: 0;
+    width: 1px;
+    height: 7px;
+    background: var(--line);
+    transform: translateX(-0.5px);
+  }
+
+  .scale .tick.major { height: 13px; background: var(--muted); }
+
+  .scale .rul-lab {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    font: 500 9.5px/1 var(--mono);
+    letter-spacing: 0.03em;
+    color: var(--muted);
+  }
+
+  .scale .needle {
+    position: absolute;
+    top: -6px;
+    bottom: -4px;
+    left: 0;
+    width: 2px;
+    background: var(--accent);
+    opacity: 0;
+    transition: left 720ms var(--ease), opacity 200ms linear;
+    pointer-events: none;
+  }
+
+  .scale .needle::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -5px;
+    transform: translateX(-50%);
+    border: 4.5px solid transparent;
+    border-top-color: var(--accent);
+  }
+
+  .scale.has-needle .needle { opacity: 1; }
+
+  .scale-cap {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font: 500 9.5px/1 var(--mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  /* Result side */
+  .result-side {
+    padding: 22px 22px 20px;
+    border-left: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    height: 52px;
+    width: 100%;
+    padding: 0 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--ink);
+    background: transparent;
+    color: var(--ink);
+    font: 600 14px/1 var(--sans);
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: background-color 160ms var(--ease), color 160ms var(--ease), opacity 160ms var(--ease), transform 120ms var(--ease);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .btn:hover { background: var(--line-soft); }
+  .btn:active { transform: scale(0.985); }
+  .btn:disabled { opacity: 0.55; cursor: progress; }
+
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+
+  .btn svg { width: 15px; height: 15px; flex: none; }
+
+  :where(button, a, input):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .progress[hidden] { display: none; }
+
+  .progress-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 7px;
+    font: 500 10px/1.2 var(--mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .progress-head b { color: var(--ink); font-weight: 600; }
+
+  .progress-bar {
+    height: 4px;
+    background: var(--line-soft);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .progress-bar i {
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    border-radius: inherit;
+  }
+
+  .facts {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+  }
+
+  .facts div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .facts dt {
+    font: 600 9.5px/1.2 var(--mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .facts dd {
+    margin: 0;
+    font: 500 12px/1.2 var(--mono);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* ── Telemetry + strip grid ─────────────────────────── */
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    gap: 16px;
+    margin-bottom: 40px;
+  }
+
+  .tele { padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 11px; --state: var(--good); }
+  .tele.good { --state: var(--good); }
+  .tele.warn { --state: var(--warn); }
+  .tele.bad { --state: var(--bad); }
+
+  .card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .card-head h2 {
+    margin: 0;
+    font: 600 10.5px/1 var(--mono);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+
+  .card-head .hint {
+    font: 500 9.5px/1 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .tele-main {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .tele-big { display: flex; align-items: baseline; gap: 7px; }
+
+  #t-fps {
+    font: 600 46px/0.86 var(--mono);
+    letter-spacing: -0.035em;
+    font-variant-numeric: tabular-nums;
+    color: var(--state);
+    transition: color 200ms linear;
+  }
+
+  .unit {
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .tele-stats {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 118px;
+  }
+
+  .tele-stats div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+
+  .tele-stats dt, .smooth-label, .tele-foot {
+    font: 600 9.5px/1.2 var(--mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .tele-stats dd {
+    margin: 0;
+    font: 500 12px/1.2 var(--mono);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .smooth { display: flex; flex-direction: column; gap: 6px; }
+
+  .smooth-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+
+  #t-smooth { font: 500 12px/1 var(--mono); color: var(--state); font-variant-numeric: tabular-nums; }
+
+  .bar { height: 5px; background: var(--line-soft); border-radius: 999px; overflow: hidden; }
+
+  .bar i {
+    display: block;
+    height: 100%;
+    width: 100%;
+    background: var(--state);
+    border-radius: inherit;
+    transition: width 220ms var(--ease), background-color 200ms linear;
+  }
+
+  .graph { display: block; width: 100%; height: 54px; }
+
+  .tele-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    letter-spacing: 0.08em;
+    padding-top: 2px;
+  }
+
+  #t-jank.hot { color: var(--warn); }
+
+  .strip-card { padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 11px; }
+
+  .strip { display: block; width: 100%; height: 104px; }
+
+  .strip-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font: 600 9.5px/1.2 var(--mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* ── Notes ──────────────────────────────────────────── */
+  .notes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 40px;
+    border-top: 1px solid var(--line);
+    padding-top: 30px;
+  }
+
+  .notes h2 {
+    margin: 0 0 16px;
+    font: 500 26px/1.15 var(--serif);
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+
+  .notes h3 {
+    margin: 22px 0 10px;
+    font: 600 10.5px/1 var(--mono);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+
+  .steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .steps li {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line-soft);
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+
+  .steps li > b {
+    font: 600 10.5px/1.5 var(--mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .steps li span b { color: var(--ink); font-weight: 600; }
+
+  .caveats h3:first-child { margin-top: 0; }
+
+  .caveats ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .caveats li {
+    position: relative;
+    padding-left: 16px;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+
+  .caveats li::before {
+    content: "—";
+    position: absolute;
+    left: 0;
+    color: var(--faint);
+  }
+
+  .caveats b { color: var(--ink); font-weight: 600; }
+
+  footer {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 0 24px 40px;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    font: 500 10px/1.4 var(--mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  /* ── Responsive ─────────────────────────────────────── */
+  @media (max-width: 900px) {
+    .result { grid-template-columns: minmax(0, 1fr); }
+    .result-side { border-left: 0; border-top: 1px solid var(--line); }
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    .notes { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  }
+
+  @media (max-width: 620px) {
+    .top-inner { padding: 12px 16px; }
+    .brand-tag { display: none; }
+    main { padding: 24px 16px 48px; }
+    .result-main { padding: 18px 16px 16px; }
+    .result-side { padding: 16px; }
+    .lede { font-size: 15px; }
+    .readout-unit { font-size: 16px; padding-bottom: 8px; }
+    .readout-eq { padding-bottom: 9px; }
+    .steps li { grid-template-columns: 1fr; gap: 4px; }
+    footer { padding: 0 16px 28px; flex-direction: column; gap: 4px; }
+    .tele-stats { min-width: 96px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="6.5" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-name">FPSCOPE</span>
+      <span class="brand-tag">display refresh &amp; frame pacing test</span>
+    </div>
+    <div class="top-right">
+      <span class="chip" id="mode-chip" hidden>DEMO DATA</span>
+      <span class="live" title="Refresh rate being measured right now">
+        <i class="dot" aria-hidden="true"></i><b id="live-hz">—</b> Hz live
+      </span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="kicker">Display capability test — runs entirely in this tab</p>
+    <h1>How many FPS can your display <em>actually</em> show?</h1>
+    <p class="lede">FPSCOPE reads the refresh rate your screen is running at right now, then checks whether every frame arrives on time. Set your monitor to its highest refresh rate first — the test measures the mode your OS is using today, not the number on the box.</p>
+  </section>
+
+  <section class="card result" id="result" aria-label="Test result">
+    <div class="result-main">
+      <div class="result-head">
+        <span class="label">Measured refresh</span>
+        <span class="verdict" id="verdict">Not tested</span>
+      </div>
+      <div class="readout">
+        <span class="readout-num" id="hz-big">—</span>
+        <span class="readout-unit">Hz</span>
+        <span class="readout-eq">≈ <b id="fps-ceiling">—</b> FPS ceiling</span>
+      </div>
+      <p class="result-note" id="result-note" aria-live="polite">Run the test to lock a reading.</p>
+
+      <div class="scale" id="scale" aria-hidden="true">
+        <div class="needle" id="needle"></div>
+      </div>
+      <div class="scale-cap" aria-hidden="true">
+        <span>24 Hz</span><span>refresh-rate ruler</span><span>360 Hz</span>
+      </div>
+    </div>
+
+    <div class="result-side">
+      <button id="run" class="btn primary" type="button">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
+        <span id="run-label">Run 10-second test</span>
+      </button>
+
+      <div class="progress" id="progress-wrap" hidden>
+        <div class="progress-head">
+          <b id="phase-name">Detecting refresh</b>
+          <span id="phase-count">2.5 s</span>
+        </div>
+        <div class="progress-bar" aria-hidden="true"><i id="progress-fill"></i></div>
+      </div>
+
+      <dl class="facts">
+        <div><dt>Refresh</dt><dd id="fact-refresh">—</dd></div>
+        <div><dt>Frames delivered</dt><dd id="fact-delivered">—</dd></div>
+        <div><dt>Skipped frames</dt><dd id="fact-skipped">—</dd></div>
+        <div><dt>1% low</dt><dd id="fact-low">—</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="grid" aria-label="Live measurements">
+    <div class="card tele good" id="tele">
+      <div class="card-head">
+        <h2>Live frame telemetry</h2>
+        <span class="hint">rolling 5 s</span>
+      </div>
+      <div class="tele-main">
+        <div class="tele-big"><span id="t-fps">—</span><span class="unit">FPS</span></div>
+        <dl class="tele-stats">
+          <div><dt>Frame</dt><dd id="t-ms">— ms</dd></div>
+          <div><dt>1% low</dt><dd id="t-low">—</dd></div>
+        </dl>
+      </div>
+      <div class="smooth">
+        <div class="smooth-head">
+          <span class="smooth-label">On-time frames</span>
+          <span id="t-smooth">—</span>
+        </div>
+        <div class="bar" id="t-bar" role="progressbar" aria-label="On-time frames" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="t-bar-fill"></i></div>
+      </div>
+      <canvas id="graph" class="graph" aria-hidden="true"></canvas>
+      <div class="tele-foot">
+        <span id="t-jank">0 late frames</span>
+        <span id="t-ref">reference — ms</span>
+      </div>
+    </div>
+
+    <div class="card strip-card">
+      <div class="card-head">
+        <h2>Frame arrival strip</h2>
+        <span class="hint">one tick = one delivered frame</span>
+      </div>
+      <canvas id="strip" class="strip" aria-hidden="true"></canvas>
+      <div class="strip-foot">
+        <span id="strip-name">last 3 s · live</span>
+        <span id="strip-hz">— frames/s</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="notes">
+    <div>
+      <h2>How the reading works</h2>
+      <ol class="steps">
+        <li><b>01 · Refresh</b><span>The browser's animation clock is locked to your display's refresh. FPSCOPE times 2.5 seconds of frames and takes the steady interval to read the refresh rate your screen is running at right now.</span></li>
+        <li><b>02 · Delivery</b><span>For the next 7.5 seconds it counts every frame that actually arrives, then reports the delivered frame rate, skipped frames, the 1% low and how many frames landed on time.</span></li>
+        <li><b>03 · Verdict</b><span><b>Full rate</b> means the display's refresh rate and the delivered frame rate match with no skipped frames. If delivery falls short, the display can go higher than your system is currently feeding it.</span></li>
+      </ol>
+    </div>
+
+    <div class="caveats">
+      <h2>Read the fine print</h2>
+      <h3>What it measures</h3>
+      <ul>
+        <li>The refresh rate your OS and browser expose <b>right now</b> — not the panel's spec sheet. A 240 Hz monitor still set to 60 Hz in Windows reads 60 Hz.</li>
+        <li>Set the maximum first: <b>Windows</b> → Settings → System → Display → Advanced display → Choose a refresh rate. <b>macOS</b> → System Settings → Displays → Refresh rate. <b>Linux</b> → display settings or <span class="mono">xrandr</span>.</li>
+      </ul>
+      <h3>What can cap it</h3>
+      <ul>
+        <li>Browsers and power modes can cap the animation clock below the panel rate — battery saver, remote desktop, and some browsers on macOS. If the reading looks low, retest in Chrome or Edge with the tab focused and the laptop plugged in.</li>
+        <li>Nothing is installed, uploaded or stored. All measurement happens in this tab.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>FPSCOPE — local-only display refresh test</span>
+  <span>MIT · no tracking · no network</span>
+</footer>
+
+<span class="sr-only" role="status" id="live-region"></span>
+
+<script>
+(() => {
+  'use strict';
+
+  // ── Constants ────────────────────────────────────────
+  const COMMON = [24, 25, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360];
+  const LABELS = [30, 60, 120, 144, 240, 360];
+  const MIN_HZ = 24;
+  const MAX_HZ = 360;
+
+  const RING_MAX = 900;        // frame intervals kept (ms)
+  const WINDOW_MS = 5000;      // telemetry rolling window
+  const STRIP_MS = 3000;       // frame-arrival strip window
+  const PHASE_REFRESH_MS = 2500;
+  const PHASE_DELIVERY_MS = 7500;
+  const TOTAL_TEST_MS = PHASE_REFRESH_MS + PHASE_DELIVERY_MS;
+
+  // ── DOM ──────────────────────────────────────────────
+  const $ = id => document.getElementById(id);
+  const el = {
+    liveHz: $('live-hz'),
+    modeChip: $('mode-chip'),
+    scale: $('scale'),
+    needle: $('needle'),
+    hzBig: $('hz-big'),
+    fpsCeil: $('fps-ceiling'),
+    verdict: $('verdict'),
+    note: $('result-note'),
+    run: $('run'),
+    runLabel: $('run-label'),
+    progressWrap: $('progress-wrap'),
+    phaseName: $('phase-name'),
+    phaseCount: $('phase-count'),
+    progressFill: $('progress-fill'),
+    factRefresh: $('fact-refresh'),
+    factDelivered: $('fact-delivered'),
+    factSkipped: $('fact-skipped'),
+    factLow: $('fact-low'),
+    tele: $('tele'),
+    tFps: $('t-fps'),
+    tMs: $('t-ms'),
+    tLow: $('t-low'),
+    tSmooth: $('t-smooth'),
+    tBar: $('t-bar'),
+    tBarFill: $('t-bar-fill'),
+    tJank: $('t-jank'),
+    tRef: $('t-ref'),
+    graph: $('graph'),
+    strip: $('strip'),
+    stripName: $('strip-name'),
+    stripHz: $('strip-hz'),
+    liveRegion: $('live-region')
+  };
+  const gctx = el.graph.getContext('2d');
+  const sctx = el.strip.getContext('2d');
+
+  // ── State ────────────────────────────────────────────
+  const ring = [];        // recent frame intervals (ms), oldest → newest
+  let liveHz = 0;         // rolling estimate of the display refresh
+  let demoMode = false;
+  let result = null;      // last completed reading
+  let test = null;        // active test descriptor
+
+  // ── Ruler ────────────────────────────────────────────
+  function logPos(hz) {
+    const t = (Math.log(hz) - Math.log(MIN_HZ)) / (Math.log(MAX_HZ) - Math.log(MIN_HZ));
+    return Math.max(0, Math.min(1, t)) * 100;
+  }
+
+  function buildRuler() {
+    COMMON.forEach(hz => {
+      const tick = document.createElement('i');
+      tick.className = 'tick' + (LABELS.includes(hz) ? ' major' : '');
+      tick.style.left = logPos(hz).toFixed(2) + '%';
+      el.scale.appendChild(tick);
+    });
+    LABELS.forEach(hz => {
+      const lab = document.createElement('span');
+      lab.className = 'rul-lab';
+      lab.textContent = hz;
+      lab.style.left = logPos(hz).toFixed(2) + '%';
+      el.scale.appendChild(lab);
+    });
+  }
+
+  function setNeedle(hz) {
+    if (!hz) {
+      el.scale.classList.remove('has-needle');
+      return;
+    }
+    el.needle.style.left = logPos(hz).toFixed(2) + '%';
+    el.scale.classList.add('has-needle');
+  }
+
+  // ── Measurement math ─────────────────────────────────
+  function recordDelta(ms) {
+    if (!Number.isFinite(ms) || ms <= 0 || ms > 1500) return;
+    ring.push(ms);
+    if (ring.length > RING_MAX) ring.shift();
+  }
+
+  function windowSlice(ms) {
+    let total = 0;
+    let i = ring.length - 1;
+    for (; i >= 0; i--) {
+      total += ring[i];
+      if (total >= ms) break;
+    }
+    return ring.slice(Math.max(0, i));
+  }
+
+  function median(sorted) {
+    return sorted[Math.floor(sorted.length / 2)];
+  }
+
+  // The fastest quartile of intervals approximates the display's own budget,
+  // unaffected by the occasional slow frame.
+  function estimateHz(deltas) {
+    if (deltas.length < 5) return 0;
+    const sorted = deltas.slice().sort((a, b) => a - b);
+    const p25 = sorted[Math.floor(sorted.length * 0.25)] || sorted[0];
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < sorted.length; i++) {
+      if (sorted[i] <= p25 * 1.35) { sum += sorted[i]; n++; }
+      else break;
+    }
+    return n ? 1000 / (sum / n) : 0;
+  }
+
+  function computeStats(deltas, budgetHz) {
+    const n = deltas.length;
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += deltas[i];
+    const avg = sum / n;
+    const fps = 1000 / avg;
+
+    const sorted = deltas.slice().sort((a, b) => a - b);
+    const k = Math.max(1, Math.round(n * 0.01));
+    let worst = 0;
+    for (let i = n - k; i < n; i++) worst += sorted[i];
+    const low = 1000 / (worst / k);
+
+    const refHz = budgetHz || estimateHz(deltas) || fps;
+    const period = 1000 / refHz;
+    const onTimeLimit = period * 1.5;
+    const skipLimit = period * 1.6;
+    let late = 0;
+    let skipped = 0;
+    for (let i = 0; i < n; i++) {
+      if (deltas[i] > onTimeLimit) late++;
+      if (deltas[i] > skipLimit) skipped++;
+    }
+    const onTime = 100 * (1 - late / n);
+
+    return { n, avg, fps, low, onTime, late, skipped, refHz, period };
+  }
+
+  // Phase 1: read the display refresh from raw rAF timestamps.
+  function analyzeRefresh(stamps) {
+    const d = [];
+    for (let i = 1; i < stamps.length; i++) d.push(stamps[i] - stamps[i - 1]);
+    if (d.length < 8) return null;
+
+    const sorted = d.slice().sort((a, b) => a - b);
+    const med = median(sorted);
+    const keep = d.filter(x => x > med * 0.4 && x < med * 1.65);
+    if (keep.length < 8) return null;
+
+    let sum = 0;
+    for (let i = 0; i < keep.length; i++) sum += keep[i];
+    const avg = sum / keep.length;
+    const raw = 1000 / avg;
+
+    let varr = 0;
+    for (let i = 0; i < keep.length; i++) {
+      const diff = keep[i] - avg;
+      varr += diff * diff;
+    }
+    const jitter = Math.sqrt(varr / keep.length) / avg;
+
+    let snapped = null;
+    for (let i = 0; i < COMMON.length; i++) {
+      const c = COMMON[i];
+      if (Math.abs(raw - c) / c <= 0.02) { snapped = c; break; }
+    }
+
+    return { raw, snapped, jitter, frames: keep.length };
+  }
+
+  // Phase 2: evaluate frame delivery against the measured refresh.
+  function finishDelivery() {
+    if (test) {
+      clearTimeout(test.timer1);
+      clearTimeout(test.timer2);
+    }
+    const stamps = test.deliveryStamps;
+    const d = [];
+    for (let i = 1; i < stamps.length; i++) d.push(stamps[i] - stamps[i - 1]);
+    if (d.length < 12) { finishThrottled(); return; }
+
+    const hz = test.hz;
+    const target = hz.snapped || hz.raw;
+    const st = computeStats(d, target);
+
+    const ok = st.fps >= target * 0.88 && st.onTime >= 95;
+    const throttled = st.fps < 24 * 0.9;
+    const verdict = throttled ? 'throttled' : (ok ? 'full' : 'below');
+
+    result = {
+      rawHz: hz.raw,
+      snapped: hz.snapped,
+      jitter: hz.jitter,
+      delivered: st.fps,
+      low: st.low,
+      skipped: st.skipped,
+      late: st.late,
+      onTime: st.onTime,
+      ms: st.avg,
+      verdict
+    };
+    test.phase = 'done';
+    test = null;
+    renderResult();
+    renderIdleControls();
+    el.liveRegion.textContent = 'Test finished. ' + describeVerdict(result);
+  }
+
+  function finishThrottled() {
+    if (test) {
+      clearTimeout(test.timer1);
+      clearTimeout(test.timer2);
+    }
+    result = { throttled: true, verdict: 'throttled' };
+    test = null;
+    renderResult();
+    renderIdleControls();
+    el.liveRegion.textContent = 'Measurement blocked — frame delivery is throttled in this tab.';
+  }
+
+  function describeVerdict(r) {
+    if (r.throttled) {
+      return 'Frame delivery is throttled here (background tab, power saver, or remote session).';
+    }
+    const hz = r.snapped || Math.round(r.rawHz * 10) / 10;
+    if (r.verdict === 'full') {
+      return 'Locked at ' + hz + ' Hz — every frame arrived on time.';
+    }
+    return 'Display runs at ' + hz + ' Hz, but only ' + Math.round(r.delivered) + ' FPS were delivered — frames were dropped during the test.';
+  }
+
+  // ── Test flow ────────────────────────────────────────
+  function startTest() {
+    if (test) return;
+    demoMode = false;
+    el.modeChip.hidden = true;
+    result = null;
+    ring.length = 0;
+
+    const now = performance.now();
+    test = {
+      phase: 'refresh',
+      t0: now,
+      refreshStamps: [],
+      deliveryStamps: [],
+      deliveryStart: 0,
+      hz: null,
+      timer1: setTimeout(endRefreshPhase, PHASE_REFRESH_MS),
+      timer2: null
+    };
+
+    renderResult();
+    el.run.disabled = true;
+    el.progressWrap.hidden = false;
+    el.liveRegion.textContent = 'Test started — detecting refresh rate.';
+    renderProgress(now);
+  }
+
+  function testTick(ts) {
+    if (!test) return;
+    if (test.phase === 'refresh') {
+      test.refreshStamps.push(ts);
+    } else if (test.phase === 'delivery') {
+      test.deliveryStamps.push(ts);
+    }
+  }
+
+  // Timers drive the phases so a throttled or background tab still ends the test
+  // quickly with an honest "can't measure" instead of hanging.
+  function endRefreshPhase() {
+    if (!test || test.phase !== 'refresh') return;
+    const hz = analyzeRefresh(test.refreshStamps);
+    if (!hz || hz.raw < 24) {
+      finishThrottled();
+      return;
+    }
+    test.hz = hz;
+    test.phase = 'delivery';
+    test.deliveryStart = performance.now();
+    test.deliveryStamps = [];
+    test.timer2 = setTimeout(endDeliveryPhase, PHASE_DELIVERY_MS);
+  }
+
+  function endDeliveryPhase() {
+    if (!test || test.phase !== 'delivery') return;
+    finishDelivery();
+  }
+
+  function renderProgress(now) {
+    if (!test) return;
+    const elapsed = Math.max(0, (now || performance.now()) - test.t0);
+    const pct = Math.max(0, Math.min(100, (elapsed / TOTAL_TEST_MS) * 100));
+    el.progressFill.style.width = pct.toFixed(1) + '%';
+
+    if (test.phase === 'refresh') {
+      const remain = Math.max(0, PHASE_REFRESH_MS - elapsed) / 1000;
+      el.phaseName.textContent = 'Detecting refresh';
+      el.phaseCount.textContent = remain.toFixed(1) + ' s';
+      el.runLabel.textContent = 'Detecting refresh…';
+    } else {
+      const remain = Math.max(0, TOTAL_TEST_MS - elapsed) / 1000;
+      el.phaseName.textContent = 'Checking frame delivery';
+      el.phaseCount.textContent = remain.toFixed(1) + ' s';
+      el.runLabel.textContent = 'Measuring delivery…';
+    }
+  }
+
+  function renderIdleControls() {
+    el.run.disabled = false;
+    el.progressWrap.hidden = true;
+    el.runLabel.textContent = result ? 'Run test again' : 'Run 10-second test';
+  }
+
+  // ── Result rendering ─────────────────────────────────
+  function renderResult() {
+    el.verdict.className = 'verdict';
+
+    if (!result) {
+      el.hzBig.textContent = '—';
+      el.hzBig.classList.add('is-idle');
+      el.fpsCeil.textContent = '—';
+      el.verdict.textContent = 'Not tested';
+      el.note.textContent = 'Run the test to lock a reading.';
+      el.factRefresh.textContent = '—';
+      el.factDelivered.textContent = '—';
+      el.factSkipped.textContent = '—';
+      el.factLow.textContent = '—';
+      setNeedle(0);
+      return;
+    }
+
+    if (result.throttled) {
+      el.hzBig.textContent = '—';
+      el.hzBig.classList.add('is-idle');
+      el.fpsCeil.textContent = '—';
+      el.verdict.textContent = 'Can’t measure';
+      el.verdict.classList.add('bad');
+      el.note.textContent = 'Frame delivery is throttled here — the tab is in the background, a power-saving mode is on, or this is a remote session. Keep the tab focused and run the test again.';
+      el.factRefresh.textContent = 'throttled';
+      el.factDelivered.textContent = '—';
+      el.factSkipped.textContent = '—';
+      el.factLow.textContent = '—';
+      setNeedle(0);
+      return;
+    }
+
+    el.hzBig.classList.remove('is-idle');
+
+    const shown = result.snapped || Math.round(result.rawHz * 10) / 10;
+    const ceil = result.snapped || Math.round(result.rawHz);
+
+    el.hzBig.textContent = String(shown);
+    el.fpsCeil.textContent = String(ceil);
+    el.factRefresh.textContent = result.rawHz.toFixed(2) + ' Hz';
+    el.factDelivered.textContent = result.delivered.toFixed(1) + ' fps';
+    el.factSkipped.textContent = String(result.skipped);
+    el.factLow.textContent = Math.round(result.low) + ' fps';
+    setNeedle(result.snapped || result.rawHz);
+
+    if (result.verdict === 'full') {
+      el.verdict.textContent = 'Full rate';
+      el.verdict.classList.add('ok');
+      el.note.textContent = 'Every frame arrived on time at ' + shown + ' Hz — your display is delivering its full ' + ceil + ' FPS ceiling.';
+    } else if (result.verdict === 'below') {
+      el.verdict.textContent = 'Below rate';
+      el.verdict.classList.add('warn');
+      el.note.textContent = 'Display runs at ' + shown + ' Hz, but only ' + Math.round(result.delivered) + ' FPS were delivered. Frames were dropped — the display can go higher than your system is feeding it.';
+    } else {
+      el.verdict.textContent = 'Can’t measure';
+      el.verdict.classList.add('bad');
+      el.note.textContent = 'Frame delivery collapsed during the test. Keep the tab focused and try again.';
+    }
+
+    if (result.demo) {
+      el.note.textContent += ' (Demo data — run the test for a real reading.)';
+      el.verdict.textContent = 'Demo · full rate';
+    }
+  }
+
+  // ── Live telemetry ───────────────────────────────────
+  function refreshUI() {
+    const win = windowSlice(WINDOW_MS);
+
+    if (win.length >= 6) {
+      const hz = estimateHz(win);
+      if (hz > 10 && !demoMode) liveHz = hz;
+      if (demoMode && !liveHz) liveHz = hz;
+
+      const st = computeStats(win, liveHz || 0);
+      el.liveHz.textContent = (liveHz || st.refHz).toFixed(1);
+      el.tFps.textContent = String(Math.round(st.fps));
+      el.tMs.textContent = st.avg.toFixed(1) + ' ms';
+      el.tLow.textContent = String(Math.round(st.low));
+      el.tSmooth.textContent = st.onTime >= 99.95 ? '100%' : st.onTime.toFixed(1) + '%';
+      el.tBarFill.style.width = Math.max(0, Math.min(100, st.onTime)).toFixed(1) + '%';
+      el.tBar.setAttribute('aria-valuenow', String(Math.round(st.onTime)));
+      el.tJank.textContent = st.late + ' late frame' + (st.late === 1 ? '' : 's');
+      el.tJank.classList.toggle('hot', st.late > 0);
+      el.tRef.textContent = 'reference ' + st.period.toFixed(1) + ' ms';
+
+      const ratio = st.fps / (liveHz || st.fps);
+      const health = (ratio >= 0.9 && st.onTime >= 95) ? 'good'
+        : (ratio >= 0.55 && st.onTime >= 75) ? 'warn'
+        : 'bad';
+      el.tele.classList.remove('good', 'warn', 'bad');
+      el.tele.classList.add(health);
+
+      el.stripHz.textContent = Math.round(st.fps) + ' frames/s';
+    } else if (!demoMode) {
+      el.liveHz.textContent = '—';
+    }
+
+    drawGraph(win);
+    drawStrip();
+  }
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function drawGraph(win) {
+    const w = el.graph.clientWidth;
+    const h = el.graph.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.round(w * dpr);
+    const H = Math.round(h * dpr);
+    if (el.graph.width !== W || el.graph.height !== H) {
+      el.graph.width = W;
+      el.graph.height = H;
+    }
+    gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gctx.clearRect(0, 0, w, h);
+
+    const n = win.length;
+    const state = getComputedStyle(el.tele).getPropertyValue('--state').trim() || cssVar('--good');
+    const period = liveHz ? 1000 / liveHz : 16.7;
+
+    let peak = period * 2.4;
+    for (let i = 0; i < n; i++) if (win[i] > peak) peak = win[i];
+    const topScale = Math.min(peak * 1.08, period * 9);
+    const padTop = 3;
+    const padBottom = 2;
+    const yOf = ms => h - padBottom - Math.min(1, ms / topScale) * (h - padTop - padBottom);
+
+    // Reference line at the display's frame budget + a 2x line
+    gctx.lineWidth = 1;
+    gctx.setLineDash([2, 3]);
+    gctx.strokeStyle = cssVar('--line');
+    [period, period * 2].forEach(mark => {
+      if (mark > topScale) return;
+      const y = Math.round(yOf(mark)) + 0.5;
+      gctx.beginPath();
+      gctx.moveTo(0, y);
+      gctx.lineTo(w, y);
+      gctx.stroke();
+    });
+    gctx.setLineDash([]);
+
+    if (n < 2) return;
+
+    let total = 0;
+    for (let i = 0; i < n; i++) total += win[i];
+    const span = Math.max(WINDOW_MS, total);
+    // cumulative timestamps → x positions (newest frame at the right edge)
+    const cum = [0];
+    for (let i = 0; i < n; i++) cum.push(cum[i] + win[i]);
+    const xAt = i => w - ((total - cum[i]) / span) * w;
+
+    gctx.beginPath();
+    gctx.moveTo(xAt(0), h);
+    for (let i = 0; i < n; i++) gctx.lineTo(xAt(i), yOf(win[i]));
+    gctx.lineTo(xAt(n - 1), h);
+    gctx.closePath();
+    gctx.globalAlpha = 0.16;
+    gctx.fillStyle = state;
+    gctx.fill();
+    gctx.globalAlpha = 1;
+
+    gctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const x = xAt(i);
+      const y = yOf(win[i]);
+      if (i === 0) gctx.moveTo(x, y);
+      else gctx.lineTo(x, y);
+    }
+    gctx.lineWidth = 1.5;
+    gctx.lineJoin = 'round';
+    gctx.lineCap = 'round';
+    gctx.strokeStyle = state;
+    gctx.stroke();
+  }
+
+  function drawStrip() {
+    const w = el.strip.clientWidth;
+    const h = el.strip.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.round(w * dpr);
+    const H = Math.round(h * dpr);
+    if (el.strip.width !== W || el.strip.height !== H) {
+      el.strip.width = W;
+      el.strip.height = H;
+    }
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sctx.clearRect(0, 0, w, h);
+
+    const win = windowSlice(STRIP_MS);
+    const n = win.length;
+
+    const ink = cssVar('--ink');
+    const line = cssVar('--line');
+    const accent = cssVar('--accent');
+    const bad = cssVar('--bad');
+    const muted = cssVar('--muted');
+
+    const padTop = 22;
+    const padBottom = 12;
+
+    // Baselines
+    sctx.strokeStyle = line;
+    sctx.lineWidth = 1;
+    sctx.beginPath();
+    sctx.moveTo(0, Math.round(padTop) + 0.5);
+    sctx.lineTo(w, Math.round(padTop) + 0.5);
+    sctx.moveTo(0, Math.round(h - padBottom) + 0.5);
+    sctx.lineTo(w, Math.round(h - padBottom) + 0.5);
+    sctx.stroke();
+
+    if (n < 2) {
+      sctx.fillStyle = muted;
+      sctx.font = '500 10px ui-monospace, Menlo, Consolas, monospace';
+      sctx.fillText('waiting for frames…', 8, (h + padTop) / 2);
+      return;
+    }
+
+    const period = liveHz ? 1000 / liveHz : 16.7;
+    let total = 0;
+    for (let i = 0; i < n; i++) total += win[i];
+    const span = Math.max(STRIP_MS, total);
+    const cum = [0];
+    for (let i = 0; i < n; i++) cum.push(cum[i] + win[i]);
+    const xAt = i => w - ((total - cum[i]) / span) * w;
+
+    // Frame ticks: each tick is one delivered frame; gaps are missed frames.
+    const mid = (padTop + (h - padBottom)) / 2;
+    for (let i = 0; i < n; i++) {
+      const x = xAt(i);
+      const late = win[i] > period * 1.5;
+      const skip = win[i] > period * 1.6;
+      sctx.strokeStyle = skip ? bad : (late ? accent : ink);
+      sctx.globalAlpha = skip ? 0.95 : (late ? 0.9 : 0.34);
+      sctx.lineWidth = skip ? 2 : 1;
+      sctx.beginPath();
+      sctx.moveTo(Math.round(x) + 0.5, padTop + 3);
+      sctx.lineTo(Math.round(x) + 0.5, h - padBottom - 3);
+      sctx.stroke();
+    }
+    sctx.globalAlpha = 1;
+
+    // Playhead at the live edge
+    sctx.strokeStyle = accent;
+    sctx.lineWidth = 1.5;
+    sctx.beginPath();
+    sctx.moveTo(w - 0.5, padTop - 4);
+    sctx.lineTo(w - 0.5, h - padBottom + 4);
+    sctx.stroke();
+
+    // A block travelling at constant speed — a stutter shows as a visible jump
+    const t = performance.now() / 1000;
+    const bx = (t * 120) % Math.max(1, (w - 22));
+    sctx.fillStyle = accent;
+    sctx.globalAlpha = 0.9;
+    sctx.fillRect(Math.round(bx) + 2, 6, 18, 8);
+    sctx.globalAlpha = 1;
+    sctx.fillStyle = muted;
+    sctx.font = '500 9px ui-monospace, Menlo, Consolas, monospace';
+    sctx.fillText('motion block', 2, h - 2);
+    sctx.fillText(liveHz ? (1000 / period).toFixed(0) + ' Hz budget' : '', w - 74, h - 2);
+  }
+
+  // ── Loop ─────────────────────────────────────────────
+  let lastTs = 0;
+
+  function frame(ts) {
+    const first = lastTs === 0;
+    const rawDt = first ? 0 : (ts - lastTs) / 1000;
+    lastTs = ts;
+
+    if (!first && !document.hidden) {
+      if (!demoMode) recordDelta(rawDt * 1000);
+      if (test) testTick(ts);
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  // UI + phase progress run on a timer so the interface keeps updating even when
+  // the animation clock is throttled (background tab, headless, power saver).
+  function uiTick() {
+    refreshUI();
+    if (test) renderProgress(performance.now());
+  }
+
+  // ── Demo mode (#demo=144) — for docs & screenshots, clearly labelled ──
+  function applyDemo() {
+    const m = /[#&]demo=(\d+)/.exec(location.hash);
+    if (!m) return false;
+    const hz = Math.max(MIN_HZ, Math.min(MAX_HZ, parseInt(m[1], 10)));
+    const base = 1000 / hz;
+
+    demoMode = true;
+    ring.length = 0;
+    for (let i = 0; i < 780; i++) {
+      ring.push(base + (Math.random() - 0.5) * base * 0.06);
+    }
+    liveHz = hz;
+    result = {
+      rawHz: hz - 0.04,
+      snapped: COMMON.includes(hz) ? hz : null,
+      jitter: 0.004,
+      delivered: hz - 0.08,
+      low: hz * 0.94,
+      skipped: 0,
+      late: 0,
+      onTime: 99.8,
+      ms: base,
+      verdict: 'full',
+      demo: true
+    };
+
+    el.modeChip.hidden = false;
+    renderResult();
+    renderIdleControls();
+    return true;
+  }
+
+  // ── Boot ─────────────────────────────────────────────
+  function boot() {
+    buildRuler();
+    el.run.addEventListener('click', startTest);
+
+    window.addEventListener('resize', () => refreshUI());
+
+    const demo = applyDemo();
+    if (!demo) renderResult();
+    refreshUI();
+
+    // Redraw when the colour scheme flips
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', () => refreshUI());
+
+    setInterval(uiTick, 180);
+    requestAnimationFrame(frame);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>
